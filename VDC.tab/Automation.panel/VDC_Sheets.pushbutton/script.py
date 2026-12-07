@@ -11,6 +11,15 @@ from pyrevit import forms, script
 doc = __revit__.ActiveUIDocument.Document
 output = script.get_output()
 
+
+def _iv(eid):
+    """ElementId -> int on every Revit version.
+    Revit 2024+ has .Value; .IntegerValue was removed in Revit 2026."""
+    try:
+        return eid.Value
+    except AttributeError:
+        return getattr(eid, "IntegerValue")
+
 # ------------------------------------------------------------------
 PRODUCTION_WORD = u"ייצור"
 SEPARATOR = u" - "
@@ -141,7 +150,7 @@ for s in all_sheets:
         for vpid in s.GetAllViewports():
             vp = doc.GetElement(vpid)
             if vp is not None:
-                view_to_sheet[vp.ViewId.IntegerValue] = s
+                view_to_sheet[_iv(vp.ViewId)] = s
     except:
         pass
 
@@ -161,9 +170,9 @@ picked = forms.SelectFromList.show(
     button_name=u"המשך", multiselect=True)
 if not picked:
     script.exit()
-sel_levels = set([lvl_label[p].Id.IntegerValue for p in picked])
+sel_levels = set([_iv(lvl_label[p].Id) for p in picked])
 
-targets = [v for v in primaries if v.GenLevel.Id.IntegerValue in sel_levels]
+targets = [v for v in primaries if _iv(v.GenLevel.Id) in sel_levels]
 
 # ---- 2. reference sheets: <prefix>-<trade>-<code> ----
 ref_candidates = {}
@@ -199,8 +208,8 @@ for s in ref_candidates[REF_CODE]:
 # ---- 2b. manual fallback: map production views that are NOT on a floor sheet ----
 # In some models (e.g. Einstein) production views are free-floating, not on sheets.
 # Ask the user once per trade to pick the matching reference sheet.
-unmatched_pvs = [v for v in targets if view_to_sheet.get(v.Id.IntegerValue) is None]
-manual_ref = {}   # view.Id.IntegerValue -> reference ViewSheet
+unmatched_pvs = [v for v in targets if view_to_sheet.get(_iv(v.Id)) is None]
+manual_ref = {}   # _iv(view.Id) -> reference ViewSheet
 
 if unmatched_pvs:
     _ref_label_list = sorted([
@@ -217,7 +226,7 @@ if unmatched_pvs:
             button_name=u"המשך", multiselect=False)
         if pick is None:
             script.exit()
-        manual_ref[pv.Id.IntegerValue] = _ref_label_map[pick]
+        manual_ref[_iv(pv.Id)] = _ref_label_map[pick]
 
 # ---- 3. title blocks allowed ----
 tb_syms = {}
@@ -242,12 +251,12 @@ skipped = []
 problems = []
 
 for pv in sorted(targets, key=lambda x: x.Name):
-    floor_sheet = view_to_sheet.get(pv.Id.IntegerValue)
+    floor_sheet = view_to_sheet.get(_iv(pv.Id))
 
     # --- derive ref + prefix/trade ---
-    if pv.Id.IntegerValue in manual_ref:
+    if _iv(pv.Id) in manual_ref:
         # production view not on a floor sheet: use the user-assigned reference
-        ref = manual_ref[pv.Id.IntegerValue]
+        ref = manual_ref[_iv(pv.Id)]
         rp = ref.SheetNumber.split(u"-")
         prefix, trade = u"-".join(rp[:-2]), rp[-2]
     else:
@@ -350,7 +359,7 @@ try:
             if fr is None:
                 continue
             x0, y0, x1, y1 = area_of(fr)
-            tb_area[sym.Id.IntegerValue] = (x1 - x0, y1 - y0, sym)
+            tb_area[_iv(sym.Id)] = (x1 - x0, y1 - y0, sym)
         except Exception as ex:
             failed.append(u"מדידת title block: {}".format(ex))
     for s in scratch:
@@ -376,7 +385,7 @@ try:
 
             if not Viewport.CanAddViewToSheet(doc, sheet.Id, item["view"].Id):
                 # find which sheet already holds this view
-                existing_host = view_to_sheet.get(item["view"].Id.IntegerValue)
+                existing_host = view_to_sheet.get(_iv(item["view"].Id))
                 if existing_host is not None:
                     failed.append(u"{}: '{}' כבר מוצב על גליון {}".format(
                         item["number"], item["view"].Name,

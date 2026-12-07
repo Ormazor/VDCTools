@@ -11,6 +11,15 @@ from pyrevit import forms, script
 doc = __revit__.ActiveUIDocument.Document
 output = script.get_output()
 
+
+def _iv(eid):
+    """ElementId -> int on every Revit version.
+    Revit 2024+ has .Value; .IntegerValue was removed in Revit 2026."""
+    try:
+        return eid.Value
+    except AttributeError:
+        return getattr(eid, "IntegerValue")
+
 # ------------------------------------------------------------------
 # Only these two strings are project wording. Everything else is discovered.
 PRODUCTION_WORD = u"ייצור"      # marks a production view / template
@@ -25,9 +34,9 @@ TEMPLATE_IGNORE = [u"גבס1"]
 def param_by_id(el, pid):
     """A parameter on el by ElementId - works for built-ins and project parameters."""
     try:
-        target = pid.IntegerValue
+        target = _iv(pid)
         for p in el.Parameters:
-            if p.Id.IntegerValue == target:
+            if _iv(p.Id) == target:
                 return p
     except:
         pass
@@ -163,7 +172,7 @@ if not scope_boxes:
 # a production view is a plan view that carries one of those templates
 prod_by_tpl_level = {}      # (tpl_id, level_id) -> view
 prod_by_tpl = {}            # tpl_id -> [views]
-tpl_ids = set([t.Id.IntegerValue for t in templates])
+tpl_ids = set([_iv(t.Id) for t in templates])
 
 for v in plans:
     try:
@@ -172,10 +181,10 @@ for v in plans:
         tid = v.ViewTemplateId
         if tid is None or tid == ElementId.InvalidElementId:
             continue
-        if tid.IntegerValue not in tpl_ids:
+        if _iv(tid) not in tpl_ids:
             continue
-        prod_by_tpl_level[(tid.IntegerValue, v.GenLevel.Id.IntegerValue)] = v
-        prod_by_tpl.setdefault(tid.IntegerValue, []).append(v)
+        prod_by_tpl_level[(_iv(tid), _iv(v.GenLevel.Id))] = v
+        prod_by_tpl.setdefault(_iv(tid), []).append(v)
     except:
         pass
 
@@ -185,7 +194,7 @@ levels.sort(key=lambda l: l.Elevation)
 
 lvl_label = {}
 for l in levels:
-    n_prod = len([1 for (t, lid) in prod_by_tpl_level if lid == l.Id.IntegerValue])
+    n_prod = len([1 for (t, lid) in prod_by_tpl_level if lid == _iv(l.Id)])
     n_plans = len([1 for v in plans if v.GenLevel.Id == l.Id])
     if n_plans == 0:
         continue
@@ -206,7 +215,7 @@ sel_levels = [lvl_label[p] for p in picked]
 # ---- 2. trades ----
 tpl_label = {}
 for t in templates:
-    used = len(prod_by_tpl.get(t.Id.IntegerValue, []))
+    used = len(prod_by_tpl.get(_iv(t.Id), []))
     tpl_label[u"{}   [{}]   —   {} מבטים קיימים".format(
         t.Name, t.ViewType, used)] = t
 
@@ -224,11 +233,11 @@ for v in plans:
     if is_dependent(v):
         sb = scope_box_elem(v)
         if sb is not None:
-            used_sb.add(sb.Id.IntegerValue)
+            used_sb.add(_iv(sb.Id))
 
 sb_label = {}
 for sb in sorted(scope_boxes, key=lambda x: x.Name):
-    mark = u"  ✓ בשימוש" if sb.Id.IntegerValue in used_sb else u""
+    mark = u"  ✓ בשימוש" if _iv(sb.Id) in used_sb else u""
     sb_label[u"{}{}".format(sb.Name, mark)] = sb
 
 picked = forms.SelectFromList.show(
@@ -259,7 +268,7 @@ folder_report = {}
 for level in sel_levels:
     donor = None
     for (tid, lid), v in prod_by_tpl_level.items():
-        if lid == level.Id.IntegerValue:
+        if lid == _iv(level.Id):
             donor = v
             break
     if donor is None:
@@ -267,23 +276,23 @@ for level in sel_levels:
             if v.GenLevel.Id == level.Id and not is_dependent(v):
                 donor = v
                 break
-    folder_donor[level.Id.IntegerValue] = donor
+    folder_donor[_iv(level.Id)] = donor
 
     vals = []
     for pid in folder_params:
         p = param_by_id(donor, pid) if donor is not None else None
         nm = p.Definition.Name if p is not None else u"?"
         vals.append(u"{} = {}".format(nm, param_text(p)))
-    folder_report[level.Id.IntegerValue] = vals
+    folder_report[_iv(level.Id)] = vals
 
 if folder_params:
     lines = [u"עץ הפרויקט מקבץ מבטים לפי {} פרמטרים.".format(len(folder_params)),
              u"מבט חדש נולד ריק, ולכן הערכים יועתקו ממבט קיים באותה קומה:", u""]
     for level in sel_levels:
-        d = folder_donor[level.Id.IntegerValue]
+        d = folder_donor[_iv(level.Id)]
         lines.append(u"{}:".format(level.Name))
         lines.append(u"   מקור: {}".format(d.Name if d is not None else u"<לא נמצא מבט מקור>"))
-        for row in folder_report[level.Id.IntegerValue]:
+        for row in folder_report[_iv(level.Id)]:
             lines.append(u"   {}".format(row))
         lines.append(u"")
     lines.append(u"להמשיך עם השיוך הזה?")
@@ -326,7 +335,7 @@ for lst in prod_by_tpl.values():
 def new_view_name(tpl, level):
     target_d = digits_of(level.Name)
 
-    donors = prod_by_tpl.get(tpl.Id.IntegerValue, [])
+    donors = prod_by_tpl.get(_iv(tpl.Id), [])
     if donors:
         d = donors[0]
         dd = digits_of(d.GenLevel.Name)
@@ -363,7 +372,7 @@ problems = []
 
 for level in sel_levels:
     for tpl in sel_templates:
-        key = (tpl.Id.IntegerValue, level.Id.IntegerValue)
+        key = (_iv(tpl.Id), _iv(level.Id))
         if key in prod_by_tpl_level:
             continue
         name = new_view_name(tpl, level)
@@ -375,7 +384,7 @@ for level in sel_levels:
             problems.append(u"אין ViewFamilyType מסוג {} עבור '{}'".format(tpl.ViewType, name))
             continue
         to_create.append({"level": level, "tpl": tpl, "name": name, "vft": vft,
-                          "donor": (prod_by_tpl.get(tpl.Id.IntegerValue) or [None])[0]})
+                          "donor": (prod_by_tpl.get(_iv(tpl.Id)) or [None])[0]})
         taken_names.add(name)
 
 if problems:
@@ -435,7 +444,7 @@ try:
                         pass
 
             # put it in the right folder of the project browser
-            donor_fp = folder_donor.get(item["level"].Id.IntegerValue)
+            donor_fp = folder_donor.get(_iv(item["level"].Id))
             if donor_fp is not None:
                 for pid in folder_params:
                     src = param_by_id(donor_fp, pid)
@@ -447,15 +456,15 @@ try:
                         failed.append(u"{}: לא ניתן לכתוב '{}'".format(nv.Name, nm))
 
             created_views.append(nv.Name)
-            prod_by_tpl_level[(item["tpl"].Id.IntegerValue,
-                               item["level"].Id.IntegerValue)] = nv
+            prod_by_tpl_level[(_iv(item["tpl"].Id),
+                               _iv(item["level"].Id))] = nv
         except Exception as ex:
             failed.append(u"{}: {}".format(item["name"], ex))
 
     doc.Regenerate()
 
-    lvl_ids = set([l.Id.IntegerValue for l in sel_levels])
-    tpl_sel_ids = set([t2.Id.IntegerValue for t2 in sel_templates])
+    lvl_ids = set([_iv(l.Id) for l in sel_levels])
+    tpl_sel_ids = set([_iv(t2.Id) for t2 in sel_templates])
     targets = [v for (tid, lid), v in prod_by_tpl_level.items()
                if lid in lvl_ids and tid in tpl_sel_ids]
     targets.sort(key=lambda x: x.Name)
@@ -473,10 +482,10 @@ try:
                     continue
                 sx = scope_box_elem(dx)
                 if sx is not None:
-                    have.add(sx.Id.IntegerValue)
+                    have.add(_iv(sx.Id))
 
             for sb in sel_scopes:
-                if sb.Id.IntegerValue in have:
+                if _iv(sb.Id) in have:
                     skipped.append(u"{} — {} כבר קיים".format(pv.Name, sb.Name))
                     continue
                 name = dep_name(pv.Name, sb)

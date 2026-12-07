@@ -52,11 +52,12 @@ def pval_by_name(el, name):
 
 
 def eid(x):
+    # Revit 2024+ has .Value; .IntegerValue was removed in Revit 2026
     try:
-        return x.IntegerValue
+        return int(x.Value)
     except:
         try:
-            return int(x.Value)
+            return getattr(x, "IntegerValue")
         except:
             return None
 

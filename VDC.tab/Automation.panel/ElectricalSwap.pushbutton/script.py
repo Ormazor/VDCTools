@@ -30,7 +30,17 @@ except ImportError:
 doc = revit.doc
 doc_title = doc.Title 
 output = script.get_output()
-OFFSET_FT = 4.0 / 30.48 
+OFFSET_FT = 4.0 / 30.48
+
+
+def _iv(eid):
+    """ElementId -> int on every Revit version.
+    Revit 2024+ has .Value; .IntegerValue was removed in Revit 2026."""
+    try:
+        return eid.Value
+    except AttributeError:
+        return getattr(eid, "IntegerValue")
+
 
 # --- מערכת זיכרון חזקה ב-APPDATA ---
 APPDATA = os.getenv('APPDATA')
@@ -389,7 +399,7 @@ for key, target_type in final_mapping.items():
 
         elev_data[key]['instances'].append({
             'idx': idx + 1,
-            'id': str(el.Id.IntegerValue),
+            'id': str(_iv(el.Id)),
             'orig_h_cm': expected_h_cm
         })
 
@@ -542,7 +552,7 @@ with revit.Transaction("Link Mapper Final Execution"):
                 except:
                     new_el = doc.Create.NewFamilyInstance(final_pos, target_type, DB.XYZ.BasisX, target_level, DB.Structure.StructuralType.NonStructural)
                 
-                el_id_str = str(el.Id.IntegerValue)
+                el_id_str = str(_iv(el.Id))
                 tb_key = "id_{}".format(el_id_str)
                 user_override_cm = elevation_overrides.get(tb_key, "")
                 
@@ -627,7 +637,7 @@ with revit.Transaction("Link Mapper Final Execution"):
                 
             except Exception as e:
                 err_msg = str(e).split('\n')[0]
-                output.print_html(u'<span style="color:red;">❌ שגיאה במופע ID {}: {}</span>'.format(el.Id.IntegerValue, err_msg))
+                output.print_html(u'<span style="color:red;">❌ שגיאה במופע ID {}: {}</span>'.format(_iv(el.Id), err_msg))
                 if err_msg not in error_log: 
                     error_log[err_msg] = 0
                 error_log[err_msg] += 1
