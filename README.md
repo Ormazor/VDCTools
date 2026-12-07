@@ -8,7 +8,7 @@
 2. פתח PowerShell / CMD והרץ:
 
    ```
-   pyrevit extend ui VDCTools https://github.com/<USER>/<REPO>.git
+   pyrevit extend ui VDCTools https://github.com/Ormazor/VDCTools.git
    ```
 
 3. פתח מחדש את Revit (או **pyRevit → Reload**). תופיע לשונית **VDC**.
