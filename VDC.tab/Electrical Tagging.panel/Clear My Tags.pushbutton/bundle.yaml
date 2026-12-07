@@ -1,0 +1,5 @@
+tooltip: >-
+  Remove only the tags this tool placed (marked internally as VDC_AUTOTAG)
+  from the active view. Your manually-placed tags are never touched. A safety
+  net beyond Ctrl+Z.
+author: VDC

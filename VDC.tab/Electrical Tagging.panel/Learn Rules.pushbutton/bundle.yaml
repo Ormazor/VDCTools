@@ -1,0 +1,6 @@
+tooltip: >-
+  Learn your electrical tagging methodology from view(s) you have already
+  tagged manually. Scans every annotation tag, derives family/type -> tag
+  rules, and saves them for this project. Select one or more tagged views,
+  or run on the active view.
+author: VDC

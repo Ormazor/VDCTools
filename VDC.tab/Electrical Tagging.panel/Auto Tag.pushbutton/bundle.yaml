@@ -1,0 +1,6 @@
+tooltip: >-
+  Automatically tag every untagged electrical element in the ACTIVE view
+  using the rules learned from your manual work. Skips elements that already
+  have a tag, avoids overlapping tag heads, and reports any element with no
+  matching rule. Run Learn Rules first.
+author: VDC
