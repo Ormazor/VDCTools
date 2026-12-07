@@ -14,7 +14,8 @@
    > חובה `--branch=main`: בלעדיו pyRevit מחפש ענף בשם `master` ונכשל
    > עם `reference 'refs/remotes/origin/master' not found`.
    > אם ניסיון קודם נכשל, קודם מוחקים את מה שנשאר ממנו:
-   > `Remove-Item -Recurse -Force "$env:APPDATA\pyRevit\Extensions\VDCTools.extension"`
+   > - ב-**CMD** (חלון שחור, `C:\...>`): `rmdir /s /q "%APPDATA%\pyRevit\Extensions\VDCTools.extension"`
+   > - ב-**PowerShell** (`PS C:\...>`): `Remove-Item -Recurse -Force "$env:APPDATA\pyRevit\Extensions\VDCTools.extension"`
 
 3. פתח מחדש את Revit (או **pyRevit → Reload**). תופיע לשונית **VDC**.
 
