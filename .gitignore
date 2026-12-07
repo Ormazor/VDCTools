@@ -10,7 +10,6 @@ __pycache__/
 VDC.tab/Automation.panel/Keyplan.pushbutton/keyplans/*.rfa
 
 # Duplicate source icons (icon.png is the one pyRevit uses)
-VDC.tab/Automation.panel/ElectricalSwap.pushbutton/meter-bolt_12400839.png
 VDC.tab/Automation.panel/Quantity Takeoff.pushbutton/icons8-construction-80.png
 
 # OS / editor junk
