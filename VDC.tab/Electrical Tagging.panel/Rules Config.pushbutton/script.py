@@ -31,6 +31,8 @@ def rule_label(r):
     sig = r['signature']
     mark = '  [CONFLICT]' if r.get('ambiguous') else ''
     sysv = (u' | ' + sig['system']) if sig.get('system') else ''
+    if sig.get('comment'):
+        sysv += u' | "{0}"'.format(sig['comment'])
     return u'{0} | {1} | {2}{3}   ->   {4}:{5}  (x{6}){7}'.format(
         sig['category'], sig['family'], sig['type'], sysv,
         r['tag_family'], r['tag_type_name'], r['sample_count'], mark)

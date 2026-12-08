@@ -1,0 +1,7 @@
+title: Copy Tags
+tooltip: >-
+  Copy tags 1:1 from a tagged reference plan (e.g. A2) to the ACTIVE plan of
+  the same apartment type (e.g. A13): same tag type, same position, same
+  orientation and leader. Elements with no twin can be tagged by the learned
+  rules.
+author: VDC

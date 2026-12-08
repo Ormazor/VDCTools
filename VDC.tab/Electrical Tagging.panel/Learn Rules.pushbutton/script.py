@@ -57,7 +57,18 @@ if existing.rules:
     if choice.startswith('Merge'):
         merged = vt.merge_rulesets(existing.rules, ruleset.rules)
         merged_note = ' (merged with {0} existing)'.format(len(existing.rules))
-        ruleset = vt.RuleSet(merged)
+        new_examples = ruleset.examples
+        ruleset = vt.RuleSet(merged, existing.skip_families |
+                             ruleset.skip_families, existing.examples)
+        ruleset.merge_examples(new_examples)
+    else:
+        # Replace all: keep what the user taught by correcting plans
+        # (moved tags / changed tag types), drop everything else
+        ruleset.adopt_corrections(existing.examples)
+        for r in existing.rules:
+            if r.get('user_override'):
+                ruleset.override_type(r['signature'], r['tag_family'],
+                                      r['tag_type_name'], r.get('tag_type_id'))
 
 ruleset.save(rules_path)
 
@@ -75,7 +86,8 @@ for r in ruleset.rules:
         sig['category'],
         sig['family'],
         sig['type'],
-        sig['system'] or '-',
+        (sig['system'] or '-') + (u' "{0}"'.format(sig['comment'])
+                                  if sig.get('comment') else u''),
         u'{0} : {1}'.format(r['tag_family'], r['tag_type_name']),
         r['sample_count'],
         u'⚠' if r['ambiguous'] else '',
@@ -84,7 +96,7 @@ for r in ruleset.rules:
 output.print_table(
     table_data=rows,
     title='Learned Rules',
-    columns=['Category', 'Family', 'Type', 'System',
+    columns=['Category', 'Family', 'Type', 'Comment',
              'Tag (family : type)', 'Samples', 'Conflict'])
 
 ambiguous = [r for r in ruleset.rules if r['ambiguous']]

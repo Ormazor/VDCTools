@@ -34,7 +34,13 @@ if not ruleset.rules:
                 exitscript=True)
 
 output.print_md('Collecting elements...')
-elements = vt.collect_taggable(doc, view)
+elements = vt.collect_taggable(doc, view,
+                               extra_categories=ruleset.categories())
+if not any(r.get('world') for r in ruleset.rules):
+    output.print_md(u'⚠ **Rules file is from an older version** (no exact '
+                    u'positions per direction). Run **Learn Rules** again on '
+                    u'the reference plan with **Replace all** for accurate '
+                    u'tag types and positions.')
 already = vt.existing_tagged_ids(doc, view)
 symbol_cache = vt.tag_symbol_cache(doc)
 output.print_md('Found **{0}** element(s) in view. Matching rules...'
@@ -65,6 +71,10 @@ for el in elements:
         continue
 
     sig = vt.element_signature(el)
+    if ruleset.should_skip(sig):
+        # family was visible but never tagged in the reference plan
+        tally[cat]['skipped'] += 1
+        continue
     rule, level = ruleset.match_detail(
         sig, allow_category=vt.ALLOW_CATEGORY_FALLBACK)
     if rule is None:
@@ -83,16 +93,20 @@ for el in elements:
         tally[cat]['no location'] += 1
         continue
 
-    jobs.append((el, symbol, rule.get('has_leader', False),
-                 rule.get('orientation', 'Horizontal'),
-                 rule.get('offset', [0.0, 0.0])))
+    jobs.append({'el': el, 'symbol': symbol,
+                 'leader': rule.get('has_leader', False),
+                 'orientation': rule.get('orientation', 'Horizontal'),
+                 'offset': rule.get('offset', [0.0, 0.0]),
+                 'rule': rule})
     tally[cat]['candidate'] += 1
-    if level == 'category':
+    if level in ('family', 'category'):
         tally[cat]['by_category'] += 1
 
 output.print_md('Placing **{0}** tag(s)...'.format(len(jobs)))
 with revit.Transaction('VDC Auto Tag'):
-    created, empty_elements, failed_els = vt.place_tags(doc, view, jobs)
+    created, empty_elements, failed_els = vt.place_tags(doc, view, jobs,
+                                                        examples=ruleset.examples)
+vt.record_created(created)
 tagged = len(created)
 
 # ---- report --------------------------------------------------------------
@@ -118,7 +132,7 @@ for cat in sorted(tally):
 output.print_table(
     table_data=cat_rows,
     title='By category',
-    columns=['Category', 'Seen', 'Tagged', 'By-category match',
+    columns=['Category', 'Seen', 'Tagged', 'Fallback (family/category)',
              'Already tagged', 'No rule', 'Tag type missing', 'No location'])
 
 if empty_elements:
